@@ -1,0 +1,6 @@
+{
+  "appId": "com.meme.v8jbl",
+  "appName": "V8 JBL Simulator",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
