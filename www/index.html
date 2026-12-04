@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>V8 JBL Simulator</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; font-family: 'Segoe UI', Roboto, monospace; }
+    body {
+      margin: 0; padding: 14px; background: #0b0d10; color: #f1f5f9;
+      display: flex; flex-direction: column; justify-content: space-between; min-height: 100vh;
+    }
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #161b22; padding: 12px 16px; border-radius: 14px; border: 1px solid #30363d;
+    }
+    .bt-status { display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 13px; color: #58a6ff; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #3fb950; box-shadow: 0 0 8px #3fb950; }
+    .dot.off { background: #f85149; box-shadow: 0 0 8px #f85149; }
+
+    .dash {
+      background: radial-gradient(circle at center, #1c2128 0%, #0d1117 100%);
+      border: 2px solid #30363d; border-radius: 20px; padding: 18px; text-align: center; margin: 10px 0;
+    }
+    .rpm-num { font-size: 52px; font-weight: 900; letter-spacing: -2px; color: #fff; margin: 0; }
+    .rpm-label { font-size: 12px; color: #8b949e; text-transform: uppercase; letter-spacing: 2px; }
+    .rpm-bar-bg { width: 100%; height: 14px; background: #21262d; border-radius: 8px; overflow: hidden; margin-top: 12px; }
+    .rpm-bar-fill {
+      height: 100%; width: 10%;
+      background: linear-gradient(90deg, #2ea043, #d29922, #f85149);
+      transition: width 0.05s linear;
+    }
+
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .card { background: #161b22; padding: 12px; border-radius: 14px; border: 1px solid #30363d; }
+    .card label { font-size: 11px; color: #8b949e; display: block; margin-bottom: 6px; }
+    input[type=range] { width: 100%; accent-color: #ff6b00; }
+    .btn-mode {
+      width: 100%; padding: 8px; border: none; border-radius: 8px; font-weight: bold;
+      background: #238636; color: white; cursor: pointer; font-size: 12px;
+    }
+    .btn-mode.ev { background: #1f6feb; }
+
+    .terminal {
+      background: #010409; border: 1px solid #30363d; border-radius: 12px;
+      padding: 12px; font-family: 'Courier New', monospace; font-size: 12px;
+      color: #7ee787; min-height: 135px; line-height: 1.45; overflow: hidden;
+    }
+    .term-err { color: #ff7b72; }
+    .term-warn { color: #ffa657; }
+    .term-comment { color: #8b949e; }
+
+    .pedals { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; margin-top: 10px; }
+    .pedal-pop {
+      background: #21262d; border: 2px solid #d29922; color: #f0883e;
+      border-radius: 16px; font-weight: 900; font-size: 14px; padding: 20px 10px;
+    }
+    .pedal-pop:active { transform: scale(0.96); }
+    .pedal-gas {
+      background: linear-gradient(180deg, #da3633 0%, #891c1a 100%);
+      border: 2px solid #ff7b72; color: white; border-radius: 16px;
+      font-weight: 900; font-size: 20px; padding: 28px 10px;
+      box-shadow: 0 6px 20px rgba(218, 54, 51, 0.4);
+    }
+    .pedal-gas:active, .pedal-gas.active { transform: scale(0.97); background: #ff4444; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="bt-status">
+      <div class="dot" id="btDot"></div>
+      <span id="btText">JBL_Porta_Malas (CONECTADO)</span>
+    </div>
+    <button onclick="recarregarJBL()" style="background:#30363d;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-size:11px;">🔌 Carregar JBL</button>
+  </div>
+
+  <div class="dash">
+    <p class="rpm-num" id="rpmDisplay">850</p>
+    <span class="rpm-label" id="soundLabel">MARCHA LENTA - V8 BITURBO</span>
+    <div class="rpm-bar-bg"><div class="rpm-bar-fill" id="rpmBar"></div></div>
+  </div>
+
+  <div class="controls">
+    <div class="card">
+      <label>🔋 BATERIA JBL BOOMBOX: <strong id="batVal">100%</strong></label>
+      <input type="range" id="batSlider" min="0" max="100" value="100" oninput="atualizarBateria(this.value)">
+    </div>
+    <div class="card">
+      <label>🚗 MODO DO VEÍCULO</label>
+      <button class="btn-mode ev" id="modeBtn" onclick="alternarModo()">ELÉTRICO (PLANO B ON)</button>
+    </div>
+  </div>
+
+  <div class="terminal" id="terminal">
+    <span class="term-comment">// Sistema inicializado...</span><br>
+    #include &lt;bluetooth.h&gt;<br>
+    #include &lt;jbl_boombox.h&gt;<br>
+    &gt; Pronto. Pise fundo no acelerador!
+  </div>
+
+  <div class="pedals">
+    <button class="pedal-pop" onpointerdown="soltarStututu()">💨 STUTUTU<br><small style="font-weight:normal;font-size:10px;">Pops &amp; Bangs</small></button>
+    <button class="pedal-gas" id="gasBtn">🔥 ACELERAR (V8)</button>
+  </div>
+
+  <script>
+    let audioCtx = null;
+    let osc1, osc2, gainNode, filterNode;
+    let rpm = 850;
+    let acelerando = false;
+    let bateriaJBL = 100;
+    let carroEletrico = true;
+    let audioIniciado = false;
+
+    function initAudio() {
+      if (audioIniciado) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      
+      osc1 = audioCtx.createOscillator();
+      osc2 = audioCtx.createOscillator();
+      filterNode = audioCtx.createBiquadFilter();
+      gainNode = audioCtx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'triangle';
+      filterNode.type = 'lowpass';
+      filterNode.frequency.value = 280;
+      gainNode.gain.value = 0.08;
+
+      osc1.connect(filterNode);
+      osc2.connect(filterNode);
+      filterNode.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+
+      osc1.start();
+      osc2.start();
+      audioIniciado = true;
+    }
+
+    function tocarEstouro(tipo) {
+      if (!audioIniciado) initAudio();
+      if (bateriaJBL <= 0) return;
+
+      const now = audioCtx.currentTime;
+      const noiseOsc = audioCtx.createOscillator();
+      const noiseGain = audioCtx.createGain();
+      
+      if (tipo === 'stututu') {
+        noiseOsc.type = 'sine';
+        noiseOsc.frequency.setValueAtTime(1400, now);
+        noiseOsc.frequency.exponentialRampToValueAtTime(400, now + 0.35);
+        noiseGain.gain.setValueAtTime(0.25, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+      } else {
+        noiseOsc.type = 'square';
+        noiseOsc.frequency.setValueAtTime(120, now);
+        noiseOsc.frequency.exponentialRampToValueAtTime(30, now + 0.15);
+        noiseGain.gain.setValueAtTime(0.4, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+      }
+
+      noiseOsc.connect(noiseGain);
+      noiseGain.connect(audioCtx.destination);
+      noiseOsc.start(now);
+      noiseOsc.stop(now + 0.36);
+    }
+
+    function atualizarBateria(val) {
+      bateriaJBL = parseInt(val);
+      document.getElementById('batVal').innerText = bateriaJBL + '%';
+      const dot = document.getElementById('btDot');
+      const btText = document.getElementById('btText');
+
+      if (bateriaJBL > 0) {
+        dot.classList.remove('off');
+        btText.innerText = 'JBL_Porta_Malas (' + bateriaJBL + '%)';
+        btText.style.color = '#58a6ff';
+      } else {
+        dot.classList.add('off');
+        btText.innerText = 'JBL DESCARREGADA (0%)';
+        btText.style.color = '#f85149';
+      }
+      atualizarTerminal();
+    }
+
+    function recarregarJBL() {
+      document.getElementById('batSlider').value = 100;
+      atualizarBateria(100);
+      if (navigator.vibrate) navigator.vibrate(50);
+    }
+
+    function alternarModo() {
+      carroEletrico = !carroEletrico;
+      const btn = document.getElementById('modeBtn');
+      if (carroEletrico) {
+        btn.innerText = 'ELÉTRICO (PLANO B ON)';
+        btn.className = 'btn-mode ev';
+      } else {
+        btn.innerText = 'MOTOR A COMBUSTÃO REAL';
+        btn.className = 'btn-mode';
+      }
+      atualizarTerminal();
+    }
+
+    function soltarStututu() {
+      initAudio();
+      if (bateriaJBL > 0) {
+        tocarEstouro('stututu');
+        if (navigator.vibrate) navigator.vibrate([40, 30, 40, 30, 60]);
+        document.getElementById('terminal').innerHTML = `
+          <span class="term-err">catch (ErroCarroEletrico) {</span><br>
+          <span class="term-comment">// Plano B ativado</span><br>
+          bluetooth.conectar("JBL_Porta_Malas");<br>
+          <span class="term-warn">audio.play("stututu_pops_and_bangs.mp3");</span><br>
+          }`;
+      } else {
+        atualizarTerminal();
+      }
+    }
+
+    function atualizarTerminal() {
+      const term = document.getElementById('terminal');
+      const label = document.getElementById('soundLabel');
+
+      if (carroEletrico && bateriaJBL > 0) {
+        label.innerText = '🔊 JBL: RONCO V8 ESTOURADO';
+        label.style.color = '#3fb950';
+        term.innerHTML = `
+          if (carro_eletrico &amp;&amp; bateria_jbl &gt; 0) {<br>
+          &nbsp;&nbsp;<span class="term-warn">jbl.play("ronco_v8_estourado.mp3");</span><br>
+          &nbsp;&nbsp;<span class="term-comment">// RPM atual: ${Math.round(rpm)} | Vol: 100%</span><br>
+          }`;
+      } else if (carroEletrico && bateriaJBL <= 0) {
+        label.innerText = '⚠️ BATERIA ZERADA: MODO MICRO-ONDAS';
+        label.style.color = '#f85149';
+        term.innerHTML = `
+          } else {<br>
+          &nbsp;&nbsp;<span class="term-err">std::cout &lt;&lt; "Barulho de micro-ondas" &lt;&lt; std::endl;</span><br>
+          &nbsp;&nbsp;<span class="term-comment">// Hmmmmm... BEEP! BEEP! BEEP!</span><br>
+          }`;
+      } else {
+        label.innerText = '🔧 MOTOR V8 NATIVO';
+        label.style.color = '#58a6ff';
+        term.innerHTML = `
+          try {<br>
+          &nbsp;&nbsp;motor.acelerar(${Math.round(rpm)});<br>
+          } <span class="term-comment">// Sem necessidade de JBL</span>`;
+      }
+    }
+
+    setInterval(() => {
+      if (acelerando) {
+        rpm = Math.min(8000, rpm + 260);
+        if (bateriaJBL > 0 && Math.random() < 0.08) {
+          bateriaJBL = Math.max(0, bateriaJBL - 1);
+          document.getElementById('batSlider').value = bateriaJBL;
+          atualizarBateria(bateriaJBL);
+        }
+        if (rpm >= 7800 && navigator.vibrate) navigator.vibrate(25);
+      } else {
+        if (rpm > 4500 && bateriaJBL > 0 && Math.random() < 0.15) {
+          tocarEstouro('pop');
+        }
+        rpm = Math.max(850, rpm - 220);
+      }
+
+      document.getElementById('rpmDisplay').innerText = Math.round(rpm);
+      document.getElementById('rpmBar').style.width = ((rpm / 8000) * 100) + '%';
+
+      if (audioIniciado && audioCtx) {
+        if (bateriaJBL <= 0 && carroEletrico) {
+          osc1.type = 'sine';
+          osc2.type = 'sine';
+          osc1.frequency.setTargetAtTime(120, audioCtx.currentTime, 0.05);
+          osc2.frequency.setTargetAtTime(240, audioCtx.currentTime, 0.05);
+          filterNode.frequency.setTargetAtTime(300, audioCtx.currentTime, 0.05);
+          gainNode.gain.setTargetAtTime(acelerando ? 0.2 : 0.06, audioCtx.currentTime, 0.05);
+        } else {
+          osc1.type = 'sawtooth';
+          osc2.type = 'triangle';
+          const baseFreq = 28 + (rpm / 8000) * 145;
+          osc1.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.04);
+          osc2.frequency.setTargetAtTime(baseFreq * 1.5, audioCtx.currentTime, 0.04);
+          filterNode.frequency.setTargetAtTime(250 + (rpm / 8000) * 1400, audioCtx.currentTime, 0.05);
+          gainNode.gain.setTargetAtTime(acelerando ? 0.35 : 0.10, audioCtx.currentTime, 0.05);
+        }
+      }
+      if (acelerando) atualizarTerminal();
+    }, 50);
+
+    const gasBtn = document.getElementById('gasBtn');
+    const startGas = (e) => { e.preventDefault(); initAudio(); acelerando = true; gasBtn.classList.add('active'); };
+    const stopGas = (e) => { e.preventDefault(); acelerando = false; gasBtn.classList.remove('active'); atualizarTerminal(); };
+
+    gasBtn.addEventListener('pointerdown', startGas);
+    gasBtn.addEventListener('pointerup', stopGas);
+    gasBtn.addEventListener('pointerleave', stopGas);
+    gasBtn.addEventListener('pointercancel', stopGas);
+  </script>
+</body>
+</html>
